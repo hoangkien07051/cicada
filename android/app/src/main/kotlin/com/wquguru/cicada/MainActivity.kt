@@ -108,6 +108,9 @@ class MainActivity : Activity() {
         card.addView(ui.helper(NotesViews.sourceLine(app)), ui.lp(top = 4))
         NotesViews.currentLines(app).lastOrNull()?.let { l -> card.addView(ui.text(l.dst?.takeIf { it.isNotEmpty() && it != l.src } ?: l.shown, 18f, Palette.ink, bold = true, lines = 3).apply { leading(1.4f) }, ui.lp(top = 12)) }
         card.addView(ui.button(L("回到正在听"), "primary", R.drawable.i_waves) { app.openLive() }, ui.lp(top = 16))
+        if (app.listen.sourceKind == "mic") {
+            card.addView(ui.button(L("面对面翻译"), "quiet", R.drawable.i_flip) { startActivity(Intent(this, FaceActivity::class.java)) }, ui.lp(top = 8))
+        }
         return card
     }
 
@@ -166,7 +169,14 @@ class MainActivity : Activity() {
             card.addView(ui.textButton(L("去系统设置开启麦克风权限")) {
                 startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
             }.apply { gravity = Gravity.START or Gravity.CENTER_VERTICAL; setPadding(ui.dp(4), 0, ui.dp(4), 0) }, ui.lp(top = 4, width = -2))
-        card.addView(ui.button(L("开始听"), "primary", R.drawable.i_waves) { app.startListening(this, app.settings.source) }, ui.lp(top = 16))
+        card.addView(ui.button(L("开始听"), "primary", R.drawable.i_waves) { app.openFaceOnStart = false; app.startListening(this, app.settings.source) }, ui.lp(top = 16))
+        card.addView(ui.button(L("面对面翻译"), "quiet", R.drawable.i_flip) {
+            app.settings.source = "mic"
+            app.settings.speakBack = true
+            app.saveSettings()
+            app.openFaceOnStart = true
+            app.startListening(this, "mic")
+        }, ui.lp(top = 8))
         return card
     }
 

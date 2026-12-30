@@ -62,6 +62,7 @@ class CicadaApp : Application() {
     private var tileListening = false
     private var samplePlayer: MediaPlayer? = null
     @Volatile var startProblem: String? = null
+    @Volatile var openFaceOnStart = false
     private var resumed = 0
     val foreground get() = resumed > 0
     @Volatile var micSilenced = false
@@ -383,7 +384,13 @@ class CicadaApp : Application() {
     }
 
     fun openLive() {
-        startActivity(Intent(this, ListeningActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+        val cls = if (openFaceOnStart && listen.sourceKind == "mic") {
+            openFaceOnStart = false
+            FaceActivity::class.java
+        } else {
+            ListeningActivity::class.java
+        }
+        startActivity(Intent(this, cls).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
     }
 
     fun stopListening(endedAt: java.time.Instant? = null, then: (() -> Unit)? = null) {
