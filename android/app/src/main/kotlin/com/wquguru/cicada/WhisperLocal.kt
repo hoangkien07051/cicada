@@ -195,13 +195,20 @@ class WhisperLocal(
                 rec.decode(stream)
                 val res = rec.getResult(stream)
                 val text = res.text.trim()
-                if (text.isEmpty()) return null
+                if (text.isEmpty() || isNonSpeech(text)) return null
                 val lang = normalizeLang(languageHint ?: res.lang)
                 LocalHeard(lang, text)
             } finally {
                 stream.release()
             }
         }
+    }
+
+    private fun isNonSpeech(text: String): Boolean {
+        val t = text.trim()
+        if ((t.startsWith("(") && t.endsWith(")")) || (t.startsWith("[") && t.endsWith("]"))) return true
+        if ((t.startsWith("（") && t.endsWith("）")) || (t.startsWith("【") && t.endsWith("】"))) return true
+        return false
     }
 
     private fun normalizeLang(raw: String): String {

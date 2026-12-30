@@ -17,8 +17,10 @@ class FaceActivity : Activity() {
     private lateinit var ui: Ui
     private lateinit var theirLabel: TextView
     private lateinit var theirText: TextView
+    private lateinit var theirSub: TextView
     private lateinit var myLabel: TextView
     private lateinit var myText: TextView
+    private lateinit var mySub: TextView
     private lateinit var status: TextView
     private lateinit var hint: TextView
     private lateinit var holdVi: LinearLayout
@@ -37,20 +39,22 @@ class FaceActivity : Activity() {
         window.navigationBarColor = Palette.ground
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         theirLabel = ui.text("", 13f, Palette.secondary)
-        theirText = ui.text("", 28f, Palette.ink, bold = true).apply { leading(1.3f) }
+        theirText = ui.text("", 26f, Palette.ink, bold = true).apply { leading(1.3f) }
+        theirSub = ui.text("", 14f, Palette.secondary).apply { leading(1.35f) }
         myLabel = ui.text("", 13f, Palette.secondary)
-        myText = ui.text("", 22f, Palette.ink).apply { leading(1.45f) }
+        myText = ui.text("", 22f, Palette.ink).apply { leading(1.4f) }
+        mySub = ui.text("", 14f, Palette.secondary).apply { leading(1.35f) }
         status = ui.text("", 13f, Palette.secondary).apply { gravity = Gravity.CENTER; accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
         hint = ui.text("", 13f, Palette.secondary).apply { gravity = Gravity.CENTER }
 
-        val theirs = ui.stack(12, theirLabel, theirText).apply {
+        val theirs = ui.stack(8, theirLabel, theirText, theirSub).apply {
             background = ui.rounded(Palette.card, 28)
-            setPadding(ui.dp(24), ui.dp(24), ui.dp(24), ui.dp(24))
+            setPadding(ui.dp(24), ui.dp(20), ui.dp(24), ui.dp(20))
             rotation = 180f
         }
-        val mine = ui.stack(12, myLabel, myText).apply {
+        val mine = ui.stack(8, myLabel, myText, mySub).apply {
             background = ui.rounded(Palette.card, 28)
-            setPadding(ui.dp(24), ui.dp(24), ui.dp(24), ui.dp(24))
+            setPadding(ui.dp(24), ui.dp(20), ui.dp(24), ui.dp(20))
         }
 
         holdViText = ui.text(L("按住说越南语"), 15f, android.graphics.Color.WHITE, bold = true).apply { gravity = Gravity.CENTER }
@@ -177,6 +181,12 @@ class FaceActivity : Activity() {
             mine -> translated ?: "…"
             else -> line.shown
         }
+        theirSub.text = when {
+            line == null -> ""
+            mine -> line.shown
+            else -> translated ?: ""
+        }
+        theirSub.visibility = if (theirSub.text.isEmpty()) View.GONE else View.VISIBLE
 
         myLabel.text = "Tiếng Việt"
         myText.text = when {
@@ -184,6 +194,12 @@ class FaceActivity : Activity() {
             mine -> line.shown
             else -> translated ?: line.shown
         }
+        mySub.text = when {
+            line == null -> ""
+            mine -> translated ?: ""
+            else -> line.shown
+        }
+        mySub.visibility = if (mySub.text.isEmpty()) View.GONE else View.VISIBLE
         myText.setTextColor(if (line == null) Palette.secondary else Palette.ink)
 
         if (needModel) {
