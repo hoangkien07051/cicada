@@ -75,6 +75,7 @@ class ListenEngine(
     @Volatile var holding = false; private set
     @Volatile var saying = false; private set
     @Volatile var muted = false
+    @Volatile var ambientPaused = false
     @Volatile var sayProblem: String? = null; private set
     private val mine = ArrayList<ShortArray>()
     private var holdStart = 0.0
@@ -154,7 +155,7 @@ class ListenEngine(
                 if (buf === HOLD) { mineOpen = true; synchronized(mine) { mine.clear() }; holdStart = heardSeconds; continue }
                 if (buf === RELEASE) { if (mineOpen) { mineOpen = false; finishSaying() }; continue }
                 if (mineOpen) synchronized(mine) { mine.add(buf) }
-                segmenter.feed(if (mineOpen || muted) ShortArray(buf.size) else buf)
+                segmenter.feed(if (mineOpen || muted || ambientPaused) ShortArray(buf.size) else buf)
                 level = Wav.rms(buf)
                 peak = maxOf(peak * 0.995, level)
                 heardSeconds += buf.size / Segmenter.RATE.toDouble()
@@ -296,11 +297,16 @@ class ListenEngine(
                 if (!ling.usable) {
                     val local = localHearing
                     if (local != null && local.ready) {
-                        val res = local.transcribe(seg.samples)
-                        if (res != null) {
-                            val asked = settings.targetFor(res.lang)
-                            val dst = if (!Languages.same(res.lang, asked)) translator.translate(res.text, res.lang, asked, Translator.Kind.Sentence) else null
-                            heard = Heard(res.lang, res.text, dst)
+                        val rms = Wav.rms(seg.samples)
+                        if (seg.seconds >= 0.6 && rms >= 0.012) {
+                            val res = local.transcribe(seg.samples)
+                            if (res != null) {
+                                val asked = settings.targetFor(res.lang)
+                                val dst = if (!Languages.same(res.lang, asked)) translator.translate(res.text, res.lang, asked, Translator.Kind.Sentence) else null
+                                heard = Heard(res.lang, res.text, dst)
+                            }
+                        } else {
+                            Log.d("listen: segment ${seg.index} skipped by local noise gate (${"%.2f".format(seg.seconds)}s rms=${"%.4f".format(rms)})")
                         }
                         problem = null; problemKind = null
                     } else {

@@ -151,12 +151,18 @@ class FaceActivity : Activity() {
     override fun onResume() {
         super.onResume()
         if (!cicada.listen.listening || cicada.listen.sourceKind != "mic") { finish(); return }
+        cicada.listen.ambientPaused = true
         unobserve = cicada.observe(::update)
         shown = null
         update()
     }
 
-    override fun onPause() { super.onPause(); unobserve?.invoke(); unobserve = null }
+    override fun onPause() {
+        super.onPause()
+        cicada.listen.ambientPaused = false
+        unobserve?.invoke()
+        unobserve = null
+    }
 
     private fun update() {
         val app = cicada

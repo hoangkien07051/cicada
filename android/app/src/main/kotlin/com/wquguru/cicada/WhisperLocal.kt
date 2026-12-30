@@ -32,6 +32,8 @@ class WhisperLocal(
     private val dlPool = Executors.newSingleThreadExecutor { r -> Thread(r, "WhisperDownload").apply { isDaemon = true } }
     private val lock = Any()
     private var recognizer: OfflineRecognizer? = null
+    private var recConfig: OfflineRecognizerConfig? = null
+    private var currentLang = ""
 
     @Volatile var downloading = false; private set
     @Volatile var progress = 0f; private set
@@ -176,6 +178,8 @@ class WhisperLocal(
         return try {
             OfflineRecognizer(null, cfg).also {
                 recognizer = it
+                recConfig = cfg
+                currentLang = ""
                 Log.d("whisper: loaded in ${System.currentTimeMillis() - t} ms")
             }
         } catch (e: Throwable) {
@@ -188,7 +192,19 @@ class WhisperLocal(
         if (pcm16k.isEmpty()) return null
         val rec = ensureRecognizer() ?: return null
         val samples = FloatArray(pcm16k.size) { pcm16k[it] / 32768f }
+        val wantLang = when (languageHint?.lowercase()) {
+            "vi" -> "vi"
+            "zh", "zh-cn", "zh-tw" -> "zh"
+            else -> ""
+        }
         return synchronized(lock) {
+            if (wantLang != currentLang) {
+                recConfig?.let { cfg ->
+                    cfg.modelConfig.whisper.language = wantLang
+                    rec.setConfig(cfg)
+                    currentLang = wantLang
+                }
+            }
             val stream = rec.createStream()
             try {
                 stream.acceptWaveform(samples, 16000)
@@ -197,6 +213,7 @@ class WhisperLocal(
                 val text = res.text.trim()
                 if (text.isEmpty() || isNonSpeech(text)) return null
                 val lang = normalizeLang(languageHint ?: res.lang)
+                if (languageHint == null && lang != "vi" && lang != "zh-CN") return null
                 LocalHeard(lang, text)
             } finally {
                 stream.release()
