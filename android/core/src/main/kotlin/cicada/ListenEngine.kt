@@ -32,6 +32,7 @@ class ListenEngine(
 
     @Volatile var speakers: SpeakerTagger? = null
     @Volatile var fixes: LiveFixes? = null
+    @Volatile var localHearing: LocalHearing? = null
     @Volatile var onVoice: ((String) -> Unit)? = null
     private val voicePool = Executors.newSingleThreadExecutor { r -> Thread(r, "Voiceprints").apply { isDaemon = true } }
     private val voiceprints = HashMap<Int, Future<FloatArray?>>()
@@ -78,6 +79,9 @@ class ListenEngine(
     private val mine = ArrayList<ShortArray>()
     private var holdStart = 0.0
     private var saidCount = 0
+    @Volatile private var saySourceLang: String? = null
+    @Volatile private var sayTargetLang: String? = null
+    @Volatile private var saySpeaker: String = "me"
 
     val canSay: Boolean get() = listening && sourceKind == "mic"
 
@@ -88,8 +92,11 @@ class ListenEngine(
         return if (me.startsWith("en")) "zh-CN" else "en"
     }
 
-    fun hold() {
+    fun hold(sourceLang: String? = null, targetLang: String? = null, speaker: String = "me") {
         if (!canSay || holding) return
+        saySourceLang = sourceLang
+        sayTargetLang = targetLang
+        saySpeaker = speaker
         holding = true
         sayProblem = null
         audio?.offer(HOLD)
@@ -201,21 +208,36 @@ class ListenEngine(
 
     private fun say(pcm: ShortArray, t: Double) {
         val id = sessionId ?: run { saying = false; return }
-        val their = theirLanguage
+        val srcOverride = saySourceLang
+        val their = sayTargetLang ?: theirLanguage
+        val speakerTag = saySpeaker
         val me = target
         try {
-            val heard = translator.hear(encode(pcm), their, me, pcm.size / Segmenter.RATE.toDouble())
+            val heard = if (!ling.usable) {
+                val local = localHearing
+                if (local == null || !local.ready) {
+                    sayProblem = Strings.L("请先下载语音模型")
+                    return
+                }
+                val res = local.transcribe(pcm, srcOverride)
+                if (res != null) {
+                    val dst = if (!Languages.same(res.lang, their)) translator.translate(res.text, res.lang, their, Translator.Kind.Speak) else null
+                    Heard(res.lang, res.text, dst)
+                } else null
+            } else {
+                translator.hear(encode(pcm), their, me, pcm.size / Segmenter.RATE.toDouble())
+            }
             if (heard == null) { sayProblem = Strings.L("没听清，再说一次"); return }
             if (PressSpeech.filler(heard.original)) { Log.d("listen: only a filler heard, not said"); return }
             var dst = heard.translation
             if (dst == null && !Languages.same(heard.lang, their)) dst = translator.translate(heard.original, heard.lang, their, Translator.Kind.Speak)
             val sameLanguage = Languages.same(heard.lang, their)
-            val probe = TranscriptLine(speaker = "me", src = heard.original, dst = dst, srcLang = heard.lang, dstLang = their)
+            val probe = TranscriptLine(speaker = speakerTag, src = heard.original, dst = dst, srcLang = heard.lang, dstLang = their)
             val text = speakable(probe)
-            Log.d("listen: said ${heard.lang} -> $their, ${if (text != null) "speaking" else "not spoken"}")
+            Log.d("listen: said ${heard.lang} -> $their ($speakerTag), ${if (text != null) "speaking" else "not spoken"}")
             if (text == null && !sameLanguage) { sayProblem = Strings.L("这句没翻译成 · 没有说出去"); return }
             val n = synchronized(gate) { ++saidCount }
-            val line = TranscriptLine(id = "m$n", t = t, speaker = "me", src = heard.original, dst = dst,
+            val line = TranscriptLine(id = "m$n", t = t, speaker = speakerTag, src = heard.original, dst = dst,
                                       srcLang = heard.lang, dstLang = their)
             synchronized(gate) { last = null }
             store.append(id, line.copy())
@@ -271,13 +293,28 @@ class ListenEngine(
             var heard: Heard? = null
             val started = System.currentTimeMillis()
             try {
-                val clip = encode(seg.samples)
-                val asked = settings.targetFor(lang)
-                heard = translator.hear(clip, asked, lang, seg.seconds)?.let { h ->
-                    if (settings.targetFor(h.lang) == asked) h else h.copy(translation = null)
+                if (!ling.usable) {
+                    val local = localHearing
+                    if (local != null && local.ready) {
+                        val res = local.transcribe(seg.samples)
+                        if (res != null) {
+                            val asked = settings.targetFor(res.lang)
+                            val dst = if (!Languages.same(res.lang, asked)) translator.translate(res.text, res.lang, asked, Translator.Kind.Sentence) else null
+                            heard = Heard(res.lang, res.text, dst)
+                        }
+                        problem = null; problemKind = null
+                    } else {
+                        problemKind = "local"; problem = Strings.L("请先下载语音模型")
+                    }
+                } else {
+                    val clip = encode(seg.samples)
+                    val asked = settings.targetFor(lang)
+                    heard = translator.hear(clip, asked, lang, seg.seconds)?.let { h ->
+                        if (settings.targetFor(h.lang) == asked) h else h.copy(translation = null)
+                    }
+                    synchronized(gate) { serverErrors = 0 }
+                    problem = null; problemKind = null
                 }
-                synchronized(gate) { serverErrors = 0 }
-                problem = null; problemKind = null
             } catch (e: LingException) {
                 val shown = synchronized(gate) {
                     serverErrors = if (serverError(e)) serverErrors + 1 else 0

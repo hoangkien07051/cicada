@@ -13,6 +13,15 @@ struct SettingsView: View {
     @AppStorage(Pref.silenceEnd) private var silenceEnd = "prompt"
     @AppStorage(Pref.silenceMinutes) private var silenceMinutes = 10.0
     @AppStorage(Pref.notesLanguage) private var notesLanguage = "mine"
+    @State private var uiLang: String = {
+        let head = (UserDefaults.standard.stringArray(forKey: "AppleLanguages")?.first ?? Locale.preferredLanguages.first ?? "en")
+        if head.hasPrefix("vi") { return "vi" }
+        if head.hasPrefix("ja") { return "ja" }
+        if head.hasPrefix("ko") { return "ko" }
+        if head.hasPrefix("zh") { return "zh-Hans" }
+        return "en"
+    }()
+    @State private var uiLangRestart = false
 
     var body: some View {
         NavigationStack {
@@ -41,6 +50,24 @@ struct SettingsView: View {
                             }
                         }
                         .buttonStyle(RowPress())
+                    }
+                    SectionLabel(text: L("界面语言"))
+                    Card {
+                        helped(row(Text("界面语言")) {
+                            Picker(selection: $uiLang) {
+                                Text(verbatim: "Tiếng Việt").tag("vi")
+                                Text(verbatim: "English").tag("en")
+                                Text(verbatim: "简体中文").tag("zh-Hans")
+                                Text(verbatim: "日本語").tag("ja")
+                                Text(verbatim: "한국어").tag("ko")
+                            } label: { Text("界面语言") }
+                            .pickerStyle(.menu)
+                            .tint(Ink.secondary)
+                            .onChange(of: uiLang) { _, code in
+                                UserDefaults.standard.set([code], forKey: "AppleLanguages")
+                                uiLangRestart = true
+                            }
+                        }, uiLangRestart ? L("重启应用后生效") : L("选择应用显示语言"))
                     }
                     SectionLabel(text: L("听对方"))
                     Card {

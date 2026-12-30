@@ -8,7 +8,7 @@ object VoiceCatalog {
     const val MING = "ming:"
     const val CLOUD = "cloud:"
 
-    val languages = listOf("en" to "English", "zh" to "中文", "ja" to "日本語", "ko" to "한국어",
+    val languages = listOf("en" to "English", "zh" to "中文", "ja" to "日本語", "ko" to "한국어", "vi" to "Tiếng Việt",
                            "es" to "Español", "fr" to "Français", "de" to "Deutsch", "pt" to "Português")
 
     fun key(code: String): String = code.substringBefore('-').ifEmpty { "en" }
@@ -65,6 +65,7 @@ object VoiceCatalog {
         "fr" -> "Merci à tous. Regardons ensemble le calendrier de lancement."
         "de" -> "Danke an alle. Schauen wir uns den Zeitplan für den Start an."
         "pt" -> "Obrigado a todos. Vamos ver o cronograma de lançamento."
+        "vi" -> "Cảm ơn mọi người. Hãy cùng xem lại lịch trình ra mắt hôm nay nhé."
         else -> "Thanks everyone. Let's look at the launch timeline and decide who owns the microphone tests."
     }
 }

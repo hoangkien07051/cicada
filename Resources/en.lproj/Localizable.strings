@@ -1687,3 +1687,7 @@
 "听不到你自己说的话 · 顶部红色结束后消失" = "Your own voice isn't included · The red at the top goes when it ends";
 "先在知了里点开始听" = "Start listening in Cicada first";
 "知了已结束收听" = "Cicada stopped listening";
+
+"界面语言" = "App language";
+"重启应用后生效" = "Restart the app to take effect";
+"选择应用显示语言" = "Choose the app display language";

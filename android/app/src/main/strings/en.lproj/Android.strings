@@ -233,3 +233,20 @@
 "这个服务不出声音，用手机的声音" = "This service has no voice; using the phone's voice";
 "用你的声音读一句英语" = "Hear an English sentence in your own voice";
 "听起来不像或有杂音？换个安静的地方重录一次。录音只存在这台手机上，可随时删除。" = "Doesn't sound like you, or noisy? Record again somewhere quiet. The recording stays on this phone and can be deleted anytime.";
+
+"按住说越南语" = "Hold to speak Vietnamese";
+"按住说中文" = "Hold to speak Chinese";
+"下载语音模型（约 358 MB）" = "Download voice model (~358 MB)";
+"按住下方按钮说话，松开后自动翻译并朗读" = "Hold a button below to speak, release to translate & speak";
+"重新下载" = "Retry download";
+"正在下载… %@ / %@ MB (%@%)" = "Downloading… %@ / %@ MB (%@%)";
+"下载失败：%@" = "Download failed: %@";
+"需要离线语音模型" = "Offline model required";
+"正在听中文…" = "Listening to Chinese…";
+"正在听越南语…" = "Listening to Vietnamese…";
+"正在朗读…" = "Speaking…";
+"松开即可翻译并朗读" = "Release to translate & speak";
+"按住按钮说话，松开后翻译" = "Hold a button to speak, release to translate";
+"离线语音模型（Whisper Small）" = "Offline Voice Model (Whisper Small)";
+"用于离线识别越南语和中文（约 358 MB）" = "Needed for offline Vietnamese & Chinese speech recognition (~358 MB)";
+"请先下载语音模型" = "Download voice model first";

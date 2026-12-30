@@ -37,7 +37,10 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         ui = Ui(this)
-        if (!cicada.settings.onboarded) startActivity(Intent(this, OnboardingActivity::class.java))
+        if (!cicada.settings.onboarded) {
+            cicada.settings.onboarded = true
+            cicada.saveSettings()
+        }
         startFromTile = intent?.getStringExtra("start")
         top = FrameLayout(this); recent = FrameLayout(this)
         val body = ui.stack(8, top, recent).apply { setPadding(ui.dp(16), ui.dp(8), ui.dp(16), ui.dp(24)) }
@@ -79,7 +82,8 @@ class MainActivity : Activity() {
         val app = cicada
         val file = app.importing
         val key = listOf(NotesViews.liveKey(app), app.autoEnded, app.settings.source, app.settings.target, app.canOverlay, app.settings.overlay, micDenied, app.listen.spoken,
-                         app.startProblem, file?.done?.toInt(), app.updates.available?.version, AiCheckViews.cardWords(app)).joinToString("|")
+                         app.startProblem, file?.done?.toInt(), app.updates.available?.version, AiCheckViews.cardWords(app),
+                         app.whisper.ready, app.whisper.downloading, (app.whisper.progress * 100).toInt(), app.whisper.error).joinToString("|")
         if (key == shownTop) return
         shownTop = key
         top.removeAllViews()
@@ -89,8 +93,9 @@ class MainActivity : Activity() {
             app.listen.listening -> liveCard()
             else -> startCard()
         })
+        if (!app.ling.usable && !app.whisper.ready && file == null && !app.listen.listening) column.addView(whisperCard())
         if (app.settings.overlay && !app.canOverlay && file == null) column.addView(tipCard())
-        if (file == null && !app.listen.listening) AiCheckViews.card(this, ui)?.let { column.addView(it) }
+        if (file == null && !app.listen.listening && app.ling.hasKey) AiCheckViews.card(this, ui)?.let { column.addView(it) }
         app.updates.available?.takeIf { file == null && !app.listen.listening }?.let { column.addView(updateCard(it)) }
         top.addView(column)
     }
@@ -162,6 +167,28 @@ class MainActivity : Activity() {
                 startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
             }.apply { gravity = Gravity.START or Gravity.CENTER_VERTICAL; setPadding(ui.dp(4), 0, ui.dp(4), 0) }, ui.lp(top = 4, width = -2))
         card.addView(ui.button(L("开始听"), "primary", R.drawable.i_waves) { app.startListening(this, app.settings.source) }, ui.lp(top = 16))
+        return card
+    }
+
+    private fun whisperCard(): LinearLayout {
+        val w = cicada.whisper
+        val card = ui.card(gap = 10)
+        card.addView(ui.text(L("离线语音模型（Whisper Small）"), 15f, Palette.ink, bold = true))
+        val detail = when {
+            w.downloading -> LF("正在下载… %@ / %@ MB (%@%)", w.downloadedMb, w.totalMb, (w.progress * 100).toInt())
+            w.error != null -> LF("下载失败：%@", w.error ?: "")
+            else -> L("用于离线识别越南语和中文（约 358 MB）")
+        }
+        card.addView(ui.helper(detail))
+        if (w.downloading) {
+            card.addView(android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+                max = 100
+                progress = (w.progress * 100).toInt()
+            }, ui.lp(top = 4))
+        } else {
+            val label = if (w.error != null) L("重新下载") else L("下载语音模型（约 358 MB）")
+            card.addView(ui.button(label, "primary") { w.startDownload() }, ui.lp(top = 4))
+        }
         return card
     }
 

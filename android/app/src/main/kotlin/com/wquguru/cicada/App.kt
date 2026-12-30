@@ -51,6 +51,7 @@ class CicadaApp : Application() {
     lateinit var voice: Voice
     lateinit var updates: AppUpdates
     lateinit var folderExport: FolderExporter
+    lateinit var whisper: WhisperLocal
     val share by lazy {
         ShareClient("android", (packageManager.getPackageInfo(packageName, 0).versionName ?: "0.0.0").substringBefore('-'))
     }
@@ -93,6 +94,9 @@ class CicadaApp : Application() {
         translator = Translator(ling)
         translator.googleOff = settings.customOnly
         listen = ListenEngine(ling, translator, store, notes, settings)
+        whisper = WhisperLocal(this) { main.post { changed() } }
+        listen.localHearing = whisper
+        whisper.warm()
         Correction.pinyinOf = Pinyin::of
         vocabulary = Vocabulary()
         fixes = LiveFixes(store, vocabulary, settings)
@@ -185,7 +189,12 @@ class CicadaApp : Application() {
         if (listen.listening) return null
         if (System.currentTimeMillis() - starting < 60_000) return null
         startProblem = null
-        if (!ling.hasKey) return Intent(context, OnboardingActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (!ling.hasKey && !whisper.ready) {
+            startProblem = if (whisper.downloading) Strings.LF("正在下载… %@ / %@ MB (%@%)", whisper.downloadedMb, whisper.totalMb, (whisper.progress * 100).toInt())
+                           else Strings.L("请先下载语音模型")
+            changed()
+            return null
+        }
         if (gate && AiCheckViews.blocks(this))
             return Intent(context, MainActivity::class.java).putExtra("start", kind).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         starting = System.currentTimeMillis()
@@ -215,9 +224,9 @@ class CicadaApp : Application() {
 
     // MARK: 我说 (面对面)
 
-    fun holdToSay() {
+    fun holdToSay(sourceLang: String? = null, targetLang: String? = null, speaker: String = "me") {
         if (voice.speaking) { voice.stop(); listen.muted = false }
-        listen.hold()
+        listen.hold(sourceLang, targetLang, speaker)
     }
 
     fun releaseToSay() = listen.release()
@@ -551,7 +560,7 @@ class CicadaApp : Application() {
 
     fun importFile(context: Context, uri: android.net.Uri) {
         if (listen.listening) { startProblem = Strings.L("正在听的时候不能导入，先结束这场会议"); changed(); return }
-        if (!ling.hasKey) { context.startActivity(Intent(context, OnboardingActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return }
+        if (!ling.hasKey && !whisper.ready) { startProblem = Strings.L("请先下载语音模型"); changed(); return }
         startProblem = null
         try { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) {}
         val intent = Intent(context, ListenService::class.java).putExtra("kind", "import").setData(uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)

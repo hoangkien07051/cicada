@@ -4,9 +4,39 @@ struct LanguageSettings: View {
     @ObservedObject var model: AppModel
     @ObservedObject var settings: AppSettings
 
+    @State private var uiLang: String = {
+        let head = (UserDefaults.standard.stringArray(forKey: "AppleLanguages")?.first ?? Locale.preferredLanguages.first ?? "en")
+        if head.hasPrefix("vi") { return "vi" }
+        if head.hasPrefix("ja") { return "ja" }
+        if head.hasPrefix("ko") { return "ko" }
+        if head.hasPrefix("zh") { return "zh-Hans" }
+        return "en"
+    }()
+    @State private var uiLangRestart = false
+
+    private let uiLanguages: [(String, String)] = [
+        ("vi", "Tiếng Việt"),
+        ("en", "English"),
+        ("zh-Hans", "简体中文"),
+        ("ja", "日本語"),
+        ("ko", "한국어"),
+    ]
+
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             route
+            group(L("界面语言")) {
+                SettingsRow(title: L("界面语言"),
+                            detail: uiLangRestart ? L("重启应用后生效") : nil,
+                            divider: false) {
+                    PillMenu(value: uiLanguages.first(where: { $0.0 == uiLang })?.1 ?? "English",
+                             options: uiLanguages) { code in
+                        uiLang = code
+                        UserDefaults.standard.set([code], forKey: "AppleLanguages")
+                        uiLangRestart = true
+                    }
+                }
+            }
             group(L("听对方")) {
                 SettingsRow(title: L("对方说的语言"), detail: heardDetail) {
                     PillMenu(value: heardValue, options: [("auto", L("自动识别"))] + sourceLanguages.map { ($0.locale, $0.name) }) {
